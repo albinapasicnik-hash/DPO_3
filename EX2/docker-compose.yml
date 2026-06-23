@@ -1,0 +1,41 @@
+services:
+  php-server:
+    build: .
+    container_name: php-apache-ex2
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/var/www/html
+    environment:
+      - DB_HOST=postgres_db
+      - DB_PORT=5432
+      - DB_NAME=dpo_2
+      - DB_USER=postgres
+      - DB_PASSWORD=12345
+    depends_on:
+      - postgres_db
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  postgres_db:
+    image: postgres:15
+    container_name: postgres_db_ex2
+    environment:
+      POSTGRES_DB: dpo_2
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 12345
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+    restart: unless-stopped
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

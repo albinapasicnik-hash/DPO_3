@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Яндекс Геокодер – Микросервис</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-top: 0;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 25px;
+            border-left: 3px solid #ffcc00;
+            padding-left: 15px;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin: 25px 0;
+        }
+
+        input {
+            flex: 1;
+            padding: 14px 18px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            transition: all 0.3s;
+            font-family: inherit;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #ffcc00;
+            box-shadow: 0 0 0 3px rgba(255, 204, 0, 0.1);
+        }
+
+        button {
+            padding: 14px 28px;
+            background: #ffcc00;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        button:hover {
+            background: #e6b800;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .result {
+            margin-top: 30px;
+            background: #f8f9fa;
+            border-radius: 16px;
+            padding: 20px;
+            min-height: 200px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border-left: 4px solid #ffcc00;
+        }
+
+        .card h3 {
+            margin: 0 0 15px 0;
+            color: #333;
+            font-size: 18px;
+        }
+
+        .address-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .address-item:last-child {
+            border-bottom: none;
+        }
+
+        .address-item strong {
+            color: #ffcc00;
+            display: inline-block;
+            min-width: 100px;
+            font-weight: 600;
+        }
+
+        .coordinates {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .coordinates div {
+            margin: 5px 0;
+        }
+
+        .metro {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .metro strong {
+            color: #2c3e50;
+            font-size: 16px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .error {
+            background: #fee;
+            color: #d32f2f;
+            padding: 15px;
+            border-radius: 12px;
+            border-left: 4px solid #d32f2f;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #ccc;
+            border-top-color: #ffcc00;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Яндекс Геокодер</h1>
+        <div class="subtitle">Поиск адреса и ближайшего метро</div>
+        
+        <div class="input-group">
+            <input type="text" id="address" placeholder="Например: Москва, Красная площадь, 1" value="Москва, Красная площадь, 1">
+            <button id="searchBtn">Найти</button>
+        </div>
+
+        <div id="result" class="result">
+            <div style="text-align: center; color: #999; padding: 20px;">
+                Введите адрес и нажмите «Найти»
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const searchBtn = document.getElementById('searchBtn');
+        const addressInput = document.getElementById('address');
+        const resultDiv = document.getElementById('result');
+
+        searchBtn.addEventListener('click', performSearch);
+        addressInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') performSearch();
+        });
+
+        async function performSearch() {
+            const address = addressInput.value.trim();
+            
+            if (!address) {
+                showError('Пожалуйста, введите адрес');
+                return;
+            }
+
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div> Загрузка данных...</div>';
+
+            try {
+                const response = await fetch(`api.php?address=${encodeURIComponent(address)}`);
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                displayResult(data);
+                
+            } catch (error) {
+                console.error('Ошибка:', error);
+                showError('Ошибка соединения: ' + error.message);
+            }
+        }
+
+        function displayResult(data) {
+            let html = '';
+
+            if (data.structuredAddress) {
+                html += `<div class="card"><h3>Адрес</h3>`;
+                
+                if (data.structuredAddress.full) {
+                    html += `<div class="address-item"><strong>Полный адрес:</strong> ${escapeHtml(data.structuredAddress.full)}</div>`;
+                }
+                if (data.structuredAddress.country) {
+                    html += `<div class="address-item"><strong>Страна:</strong> ${escapeHtml(data.structuredAddress.country)}</div>`;
+                }
+                if (data.structuredAddress.region) {
+                    html += `<div class="address-item"><strong>Регион:</strong> ${escapeHtml(data.structuredAddress.region)}</div>`;
+                }
+                if (data.structuredAddress.city) {
+                    html += `<div class="address-item"><strong>Город:</strong> ${escapeHtml(data.structuredAddress.city)}</div>`;
+                }
+                if (data.structuredAddress.street && data.structuredAddress.street !== data.structuredAddress.country) {
+                    html += `<div class="address-item"><strong>Улица:</strong> ${escapeHtml(data.structuredAddress.street)}</div>`;
+                }
+                if (data.structuredAddress.house) {
+                    html += `<div class="address-item"><strong>Дом:</strong> ${escapeHtml(data.structuredAddress.house)}</div>`;
+                }
+                
+                html += `</div>`;
+            }
+
+            if (data.coordinates) {
+                html += `
+                    <div class="card">
+                        <h3>Координаты</h3>
+                        <div class="coordinates">
+                            <div><strong>Широта:</strong> ${data.coordinates.lat}</div>
+                            <div><strong>Долгота:</strong> ${data.coordinates.lng}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (data.metro && data.metro.name) {
+                let distanceText = '';
+                if (data.metro.distance) {
+                    distanceText = data.metro.distance < 1000 
+                        ? `${data.metro.distance} метров` 
+                        : `${(data.metro.distance / 1000).toFixed(1)} км`;
+                }
+                html += `
+                    <div class="card">
+                        <h3>Ближайшее метро</h3>
+                        <div class="metro">
+                            <div><strong>${escapeHtml(data.metro.name)}</strong></div>
+                            ${distanceText ? `<div>Расстояние: ${distanceText}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            } else if (data.metro === null) {
+                html += `
+                    <div class="card">
+                        <h3>Ближайшее метро</h3>
+                        <div style="color: #999;">
+                            Не найдено в радиусе 1 км
+                        </div>
+                    </div>
+                `;
+            }
+
+            resultDiv.innerHTML = html;
+        }
+
+        function showError(msg) {
+            resultDiv.innerHTML = `<div class="error">Ошибка: ${escapeHtml(msg)}</div>`;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+    </script>
+</body>
+</html>
